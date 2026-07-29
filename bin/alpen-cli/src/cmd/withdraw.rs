@@ -25,7 +25,8 @@ use crate::{
     signet::SignetWallet,
 };
 
-/// Withdraws BTC from Alpen to signet
+/// Withdraws BTC from Alpen to signet. The amount must be a positive
+/// multiple of the bridge denomination configured in params.
 #[derive(FromArgs, PartialEq, Debug)]
 #[argh(subcommand, name = "withdraw")]
 pub struct WithdrawArgs {
