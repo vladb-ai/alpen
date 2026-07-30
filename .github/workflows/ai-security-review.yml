@@ -23,8 +23,12 @@ permissions:
 
 jobs:
   security-review:
-    # Skip drafts (wasteful) and dependabot (secrets are withheld, so it would only fail).
-    if: github.event.pull_request.draft == false && github.actor != 'dependabot[bot]'
+    # Only run on non-draft, same-repo PRs. External-fork PRs get no secrets on `pull_request`,
+    # so running there would just fail the check — skip them cleanly. (Codex review P2.)
+    if: >-
+      github.event.pull_request.draft == false
+      && github.actor != 'dependabot[bot]'
+      && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -62,7 +66,8 @@ jobs:
           use_sticky_comment: true
           prompt: |
             Perform a security review of pull request #${{ github.event.pull_request.number }} in ${{ github.repository }}.
-            Run `gh pr diff ${{ github.event.pull_request.number }}` for the changes; read surrounding code for context.
+            Run `gh pr diff ${{ github.event.pull_request.number }}` for the changes; use `git show HEAD:<path>` to read
+            referenced files for context. (Arbitrary-path file reads are intentionally disabled for credential safety.)
 
             Analyze thoroughly for real, exploitable vulnerabilities introduced or exposed by this diff:
             injection (SQL/command/template), unsafe deserialization, path traversal, SSRF, broken authn/authz,
@@ -80,8 +85,10 @@ jobs:
               then `file:line`, a 1–2 sentence exploit scenario, and a concrete fix. Be concise and actionable —
               no style/formatting/speculative nits, no "what I cleared" prose.
             Posting this comment is required and must be your final action.
-          # Read-only allowlist: no `sed` (s///e exec), no blanket `git` (`-c alias=!cmd` exec), no `gh api` (write API).
+          # Hardened allowlist (Codex review P1): git/gh-diff reads only. No arbitrary-path readers
+          # (cat/head/Read/Grep/Glob) that could dump the Claude credential from /proc/self/environ and
+          # exfiltrate it via `gh pr comment`. Surrounding code is read with `git show HEAD:<path>` (git-scoped).
           claude_args: |
             --model ${{ steps.pick.outputs.model }}
             --max-turns 40
-            --allowedTools "Bash(gh pr diff:*),Bash(gh pr view:*),Bash(gh pr comment:*),Bash(cat:*),Bash(ls:*),Bash(grep:*),Bash(rg:*),Bash(head:*),Bash(tail:*),Bash(git diff:*),Bash(git log:*),Bash(git show:*),Read,Grep,Glob"
+            --allowedTools "Bash(gh pr diff:*),Bash(gh pr view:*),Bash(gh pr comment:*),Bash(git diff:*),Bash(git log:*),Bash(git show:*)"
