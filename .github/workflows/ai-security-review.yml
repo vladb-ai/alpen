@@ -129,7 +129,7 @@ jobs:
           # Read-only allowlist: no `sed` (s///e exec), no blanket `git` (`-c alias=!cmd` exec), no `gh api` (write API).
           claude_args: |
             --model ${{ steps.pick.outputs.model }}
-            --max-turns 60
+            --max-turns 1
             --allowedTools "Bash(gh pr diff:*),Bash(gh pr view:*),Bash(gh pr comment:*),Bash(cat:*),Bash(ls:*),Bash(grep:*),Bash(head:*),Bash(tail:*),Bash(git diff:*),Bash(git log:*),Bash(git show:*),Read,Grep,Glob"
 
       # The deliverable is the comment, not Claude's exit code. Hitting --max-turns generally means
